@@ -41,7 +41,7 @@
                             <CopyableCoinLabel fx:id="mempoolBalance" /><Region HBox.hgrow="ALWAYS"/><FiatLabel fx:id="fiatMempoolBalance" minWidth="110" />
                         </Field>
                         <Field fx:id="immatureField" text="Immature:" visible="false" managed="false">
-                            <HBox spacing="10" alignment="TOP_LEFT">
+                            <HBox spacing="10" alignment="BASELINE_LEFT">
                                 <VBox styleClass="amount-with-fiat">
                                     <CopyableCoinLabel fx:id="immatureBalance" />
                                     <FiatLabel fx:id="fiatImmatureBalance" parenthesized="true" styleClass="sub-fiat" />
