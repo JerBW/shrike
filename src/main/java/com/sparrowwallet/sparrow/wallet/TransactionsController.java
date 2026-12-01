@@ -67,6 +67,9 @@ public class TransactionsController extends WalletFormController implements Init
     private FiatLabel fiatImmatureBalance;
 
     @FXML
+    private FiatLabel fiatMatureBalance;
+
+    @FXML
     private Label immatureDuration;
 
     @FXML
@@ -107,6 +110,9 @@ public class TransactionsController extends WalletFormController implements Init
         });
         immatureBalance.valueProperty().addListener((observable, oldValue, newValue) -> {
             setFiatBalance(fiatImmatureBalance, AppServices.getFiatCurrencyExchangeRate(), newValue.longValue());
+        });
+        matureBalance.valueProperty().addListener((observable, oldValue, newValue) -> {
+            setFiatBalance(fiatMatureBalance, AppServices.getFiatCurrencyExchangeRate(), newValue.longValue());
         });
         mempoolBalance.setValue(walletTransactionsEntry.getMempoolBalance());
         updateImmatureBalance();
@@ -233,8 +239,11 @@ public class TransactionsController extends WalletFormController implements Init
         balance.refresh(event.getUnitFormat(), event.getBitcoinUnit());
         mempoolBalance.refresh(event.getUnitFormat(), event.getBitcoinUnit());
         immatureBalance.refresh(event.getUnitFormat(), event.getBitcoinUnit());
+        matureBalance.refresh(event.getUnitFormat(), event.getBitcoinUnit());
         fiatBalance.refresh(event.getUnitFormat());
         fiatMempoolBalance.refresh(event.getUnitFormat());
+        fiatImmatureBalance.refresh(event.getUnitFormat());
+        fiatMatureBalance.refresh(event.getUnitFormat());
     }
 
     @Subscribe
@@ -244,8 +253,11 @@ public class TransactionsController extends WalletFormController implements Init
         balance.refresh();
         mempoolBalance.refresh();
         immatureBalance.refresh();
+        matureBalance.refresh();
         fiatBalance.refresh();
         fiatMempoolBalance.refresh();
+        fiatImmatureBalance.refresh();
+        fiatMatureBalance.refresh();
     }
 
     @Subscribe
@@ -255,6 +267,10 @@ public class TransactionsController extends WalletFormController implements Init
             fiatBalance.setBtcRate(0.0);
             fiatMempoolBalance.setCurrency(null);
             fiatMempoolBalance.setBtcRate(0.0);
+            fiatImmatureBalance.setCurrency(null);
+            fiatImmatureBalance.setBtcRate(0.0);
+            fiatMatureBalance.setCurrency(null);
+            fiatMatureBalance.setBtcRate(0.0);
         }
     }
 
@@ -262,6 +278,8 @@ public class TransactionsController extends WalletFormController implements Init
     public void exchangeRatesUpdated(ExchangeRatesUpdatedEvent event) {
         setFiatBalance(fiatBalance, event.getCurrencyRate(), getWalletForm().getWalletTransactionsEntry().getBalance());
         setFiatBalance(fiatMempoolBalance, event.getCurrencyRate(), getWalletForm().getWalletTransactionsEntry().getMempoolBalance());
+        setFiatBalance(fiatImmatureBalance, event.getCurrencyRate(), immatureBalance.getValue());
+        setFiatBalance(fiatMatureBalance, event.getCurrencyRate(), matureBalance.getValue());
     }
 
     @Subscribe

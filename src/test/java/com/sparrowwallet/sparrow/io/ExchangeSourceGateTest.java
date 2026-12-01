@@ -54,4 +54,12 @@ public class ExchangeSourceGateTest {
         Assertions.assertEquals(ExchangeSource.NEOXA, Config.get().getExchangeSource());
         Assertions.assertTrue(Config.get().isFetchRates());
     }
+
+    @Test
+    public void testNonKycIsUsedWhenChosen() {
+        Config.get().setExchangeSource(ExchangeSource.NONKYC);
+
+        Assertions.assertEquals(ExchangeSource.NONKYC, Config.get().getExchangeSource());
+        Assertions.assertTrue(Config.get().isFetchRates());
+    }
 }

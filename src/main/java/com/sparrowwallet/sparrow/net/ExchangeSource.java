@@ -3,6 +3,7 @@ package com.sparrowwallet.sparrow.net;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sparrowwallet.sparrow.AppServices;
 import com.sparrowwallet.sparrow.SparrowWallet;
 import com.sparrowwallet.sparrow.event.ExchangeRatesUpdatedEvent;
@@ -327,12 +328,74 @@ public enum ExchangeSource {
 
             return Collections.emptyMap();
         }
+    },
+    NONKYC("NonKYC", "USD only, historical rates from Sep 2026") {
+        //NonKYC quotes this chain's coin against USDT only, so USD is the one currency offered
+        @Override
+        public List<Currency> getSupportedCurrencies() {
+            return List.of(USD);
+        }
+
+        @Override
+        public Double getExchangeRate(Currency currency) {
+            if(!USD.equals(currency)) {
+                return null;
+            }
+
+            String url = NONKYC_URL + "/api/v2/ticker/" + NONKYC_TICKER;
+
+            if(log.isInfoEnabled()) {
+                log.info("Requesting exchange rates from " + url);
+            }
+
+            HttpClientService httpClientService = AppServices.getHttpClientService();
+            try {
+                return toValidRate(httpClientService.requestJson(url, NonKycTicker.class, null).getLastPrice());
+            } catch(Exception e) {
+                if(log.isDebugEnabled()) {
+                    log.warn("Error retrieving currency rates", e);
+                } else {
+                    log.warn("Error retrieving currency rates (" + e.getMessage() + ")");
+                }
+                return null;
+            }
+        }
+
+        @Override
+        public Map<Date, Double> getHistoricalExchangeRates(Currency currency, Date start, Date end) {
+            if(!USD.equals(currency)) {
+                return Collections.emptyMap();
+            }
+
+            String url = NONKYC_URL + "/api/v2/market/candles?symbol=" + NONKYC_SYMBOL + "&resolution=1440&countBack=" + getNonKycCountBack(Instant.now()) + "&firstDataRequest=1";
+
+            if(log.isInfoEnabled()) {
+                log.info("Requesting historical exchange rates from " + url);
+            }
+
+            HttpClientService httpClientService = AppServices.getHttpClientService();
+            try {
+                return toNonKycDailyRates(httpClientService.requestJson(url, NonKycCandles.class, null), start, end);
+            } catch(Exception e) {
+                if(log.isDebugEnabled()) {
+                    log.warn("Error retrieving historical currency rates", e);
+                } else {
+                    log.warn("Error retrieving historical currency rates (" + e.getMessage() + ")");
+                }
+            }
+
+            return Collections.emptyMap();
+        }
     };
 
     private static final Currency USD = Currency.getInstance("USD");
     private static final String NEOXA_URL = "https://neoxa.exchange";
     private static final String NEOXA_PAIR = "BTCB2_USDC";
     private static final Instant NEOXA_DATA_START = Instant.parse("2026-09-01T00:00:00Z");
+    private static final String NONKYC_URL = "https://api.nonkyc.io";
+    private static final String NONKYC_TICKER = "XBT_USDT";
+    private static final String NONKYC_SYMBOL = "XBT/USDT";
+    private static final Instant NONKYC_DATA_START = Instant.parse("2026-09-01T00:00:00Z");
 
     private static final Logger log = LoggerFactory.getLogger(ExchangeSource.class);
     private static final Map<String, String> HTTP_HEADERS = Map.of("User-Agent", "Mozilla/4.0 (compatible; MSIE 9.0; Windows NT 6.1)", "Accept", "*/*");
@@ -370,6 +433,31 @@ public enum ExchangeSource {
         for(NeoxaCandle candle : neoxaCandles.candles) {
             LocalDate day = Instant.ofEpochSecond(candle.time).atZone(ZoneOffset.UTC).toLocalDate();
             Double close = toValidRate(candle.close);
+            if(close != null && !day.isBefore(startDate) && !day.isAfter(endDate)) {
+                rates.put(Date.from(day.atStartOfDay(zone).toInstant()), close);
+            }
+        }
+
+        return rates;
+    }
+
+    //Like Neoxa's limit, the count depends only on today and never on the wallet: whole days since NonKYC's data
+    //starts, plus today's candle, plus one spare
+    static long getNonKycCountBack(Instant now) {
+        return ChronoUnit.DAYS.between(NONKYC_DATA_START, now) + 2;
+    }
+
+    //NonKYC's daily bars open at UTC midnight and give their time in milliseconds. Each close is keyed by its UTC date
+    //at local midnight, the same way as Neoxa's candles
+    static Map<Date, Double> toNonKycDailyRates(NonKycCandles nonKycCandles, Date start, Date end) {
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate startDate = start.toInstant().atZone(zone).toLocalDate();
+        LocalDate endDate = end.toInstant().atZone(zone).toLocalDate();
+
+        Map<Date, Double> rates = new TreeMap<>();
+        for(NonKycCandle bar : nonKycCandles.bars) {
+            LocalDate day = Instant.ofEpochMilli(bar.time).atZone(ZoneOffset.UTC).toLocalDate();
+            Double close = toValidRate(bar.close);
             if(close != null && !day.isBefore(startDate) && !day.isAfter(endDate)) {
                 rates.put(Date.from(day.atStartOfDay(zone).toInstant()), close);
             }
@@ -519,6 +607,32 @@ public enum ExchangeSource {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     static class NeoxaCandle {
+        public long time;
+        public Double close;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class NonKycTicker {
+        //Sent as a string, e.g. "173.7"
+        @JsonProperty("last_price")
+        public String lastPrice;
+
+        Double getLastPrice() {
+            try {
+                return lastPrice == null ? null : Double.valueOf(lastPrice.trim());
+            } catch(NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class NonKycCandles {
+        public List<NonKycCandle> bars = new ArrayList<>();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class NonKycCandle {
         public long time;
         public Double close;
     }

@@ -17,3 +17,13 @@
 .chart-line-symbol.selected {
     -fx-background-color: rgba(195, 64, 42, 0.6);
 }
+
+/* Fiat value in parentheses under the Immature and Mature amounts, kept small so the header grows as little as possible */
+.amount-with-fiat {
+    -fx-spacing: -2;
+}
+
+.sub-fiat {
+    -fx-font-size: 0.85em;
+    -fx-opacity: 0.7;
+}

@@ -18,6 +18,7 @@ public class FiatLabel extends CopyableLabel {
     private final LongProperty valueProperty = new SimpleLongProperty(-1);
     private final DoubleProperty btcRateProperty = new SimpleDoubleProperty(0.0);
     private final ObjectProperty<Currency> currencyProperty = new SimpleObjectProperty<>(null);
+    private final BooleanProperty parenthesizedProperty = new SimpleBooleanProperty(false);
     private final Tooltip tooltip;
     private final FiatContextMenu contextMenu;
 
@@ -70,6 +71,20 @@ public class FiatLabel extends CopyableLabel {
         this.currencyProperty.set(currency);
     }
 
+    //Wraps the value as "($ 1.23)", for a fiat amount shown under its coin amount
+    public final BooleanProperty parenthesizedProperty() {
+        return parenthesizedProperty;
+    }
+
+    public final boolean isParenthesized() {
+        return parenthesizedProperty.get();
+    }
+
+    public final void setParenthesized(boolean parenthesized) {
+        parenthesizedProperty.set(parenthesized);
+        refresh();
+    }
+
     public final void set(CurrencyRate currencyRate, long value) {
         set(currencyRate.getCurrency(), currencyRate.getBtcRate(), value);
     }
@@ -91,7 +106,7 @@ public class FiatLabel extends CopyableLabel {
     private void setValueAsText(long balance, UnitFormat unitFormat) {
         if(getCurrency() != null && getBtcRate() > 0.0) {
             if(Config.get().isHideAmounts()) {
-                setText(CoinLabel.HIDDEN_AMOUNT_TEXT);
+                setText(isParenthesized() ? "(" + CoinLabel.HIDDEN_AMOUNT_TEXT + ")" : CoinLabel.HIDDEN_AMOUNT_TEXT);
                 setTooltip(null);
                 setContextMenu(null);
                 return;
@@ -104,7 +119,7 @@ public class FiatLabel extends CopyableLabel {
             String label = getCurrency().getSymbol() + " " + unitFormat.formatCurrencyValue(fiatBalance.doubleValue());
             tooltip.setText("1 XBT = " + getCurrency().getSymbol() + " " + unitFormat.formatCurrencyValue(getBtcRate()));
 
-            setText(label);
+            setText(isParenthesized() ? "(" + label + ")" : label);
             setTooltip(tooltip);
             setContextMenu(contextMenu);
         } else {

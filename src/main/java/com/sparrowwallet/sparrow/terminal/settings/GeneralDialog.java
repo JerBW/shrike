@@ -65,7 +65,7 @@ public class GeneralDialog extends DialogWindow {
         mainPanel.addComponent(fiatCurrency);
 
         mainPanel.addComponent(new Label("Exchange rate source"));
-        exchangeSource = new ComboBox<>(ExchangeSource.NONE, ExchangeSource.NEOXA);
+        exchangeSource = new ComboBox<>(ExchangeSource.NONE, ExchangeSource.NEOXA, ExchangeSource.NONKYC);
         mainPanel.addComponent(exchangeSource);
 
         bitcoinUnit.setSelectedItem(Config.get().getBitcoinUnit() == null ? BitcoinUnit.AUTO : Config.get().getBitcoinUnit());
